@@ -1,0 +1,152 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:  # Started by hand: runs the macOS tests only.
+permissions:
+  contents: read
+jobs:
+  workflow-lint:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.25'
+          cache: false
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
+
+  test:
+    if: github.event_name != 'workflow_dispatch'
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.13', '3.14']
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install Protoverta
+        run: python -m pip install https://github.com/HaianCao/Protoverta/releases/download/v0.5.0/protoverta-0.5.0-py3-none-any.whl
+      - name: Install and test
+        run: |
+          python -m pip install -e ".[test]" build
+          if ($LASTEXITCODE) { throw 'Dependency installation failed' }
+          python -m pytest -q --junitxml=test-results.xml
+          if ($LASTEXITCODE) { throw 'Tests failed' }
+          python -m ruff check src tests scripts
+          if ($LASTEXITCODE) { throw 'Lint failed' }
+          python -m mypy
+          if ($LASTEXITCODE) { throw 'Type check failed' }
+          python -m ruff format --check src tests scripts
+          if ($LASTEXITCODE) { throw 'Formatting check failed' }
+          python -m build --wheel
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          python -c "import glob, zipfile; wheel=glob.glob('dist/*.whl')[0]; names=set(zipfile.ZipFile(wheel).namelist()); expected={'copilapter/web_template.html','copilapter/assets/CopilApter_black.png','copilapter/assets/CopilApter_white.png','copilapter/assets/CopilApter_black_icon.png','copilapter/assets/CopilApter_white_icon.png'}; missing=expected-names; assert not missing, f'Missing package files: {missing}'"
+      - name: Gateway tests must not skip or use an obsolete runtime
+        run: |
+          python -c "from protoverta.server import GatewayConfig; import dataclasses; assert {'retry_attempts','shared_admission_db','client_tool_search','provider_profiles'} <= {f.name for f in dataclasses.fields(GatewayConfig)}"
+          if ($LASTEXITCODE) { throw 'Incompatible gateway runtime' }
+          python scripts/check_test_report.py test-results.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: copilot-tests-${{ matrix.python-version }}
+          path: test-results.xml
+      - name: Check PowerShell syntax
+        shell: powershell
+        run: |
+          foreach ($file in @('scripts/install.ps1', 'scripts/install-environment.ps1', 'scripts/uninstall.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file).Path, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw "$file has PowerShell parse errors: $errors" }
+          }
+      - name: Check PowerShell 7 syntax
+        shell: pwsh
+        run: |
+          foreach ($file in @('scripts/install.ps1', 'scripts/install-environment.ps1', 'scripts/uninstall.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file).Path, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw "$file has PowerShell parse errors: $errors" }
+          }
+      - name: Smoke-test Windows install, update and uninstall
+        shell: pwsh
+        run: |
+          $wheelDir = Join-Path $env:RUNNER_TEMP 'protoverta-wheel'
+          python -m pip download --no-deps --dest $wheelDir https://github.com/HaianCao/Protoverta/releases/download/v0.5.0/protoverta-0.5.0-py3-none-any.whl
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the pinned Protoverta wheel' }
+          $wheel = (Get-ChildItem -LiteralPath $wheelDir -Filter 'protoverta-*.whl' | Select-Object -First 1).FullName
+          & .\scripts\install.ps1 -SkipCopilotInstall -NonInteractive -ProtovertaWheel $wheel
+          if ($LASTEXITCODE -ne 0) { throw 'Initial installation failed' }
+          . .\scripts\install-environment.ps1
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\copilapter'
+          $launcher = Join-Path $root 'bin\copilot-ca.exe'
+          if (-not (Test-Path -LiteralPath $launcher)) { throw 'copilot-ca launcher was not installed' }
+          & $launcher --help
+          if ($LASTEXITCODE -ne 0) { throw 'copilot-ca --help failed' }
+          $python = Get-AdapterInstalledPython $root
+          & $python -c "import importlib.metadata, protoverta.server; assert importlib.metadata.version('protoverta') == '0.5.0'"
+          if ($LASTEXITCODE -ne 0) { throw 'The pinned gateway component was not installed' }
+          & .\scripts\install.ps1 -SkipCopilotInstall -NonInteractive -ProtovertaWheel $wheel
+          if ($LASTEXITCODE -ne 0) { throw 'Update failed' }
+          $python = Get-AdapterInstalledPython $root
+          & $python -c "import protoverta.server"
+          if ($LASTEXITCODE -ne 0) { throw 'Updating dropped the gateway component' }
+          & .\scripts\uninstall.ps1 -NonInteractive
+          if ($LASTEXITCODE -ne 0) { throw 'Uninstall failed' }
+          if (Test-Path -LiteralPath $launcher) { throw 'copilot-ca launcher was not removed' }
+
+  test-unix:
+    # Linux: tests, types and the install.sh/uninstall.sh lifecycle.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-latest"]' || '["ubuntu-latest"]') }}
+        python-version: ['3.11', '3.13']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install Protoverta
+        run: python -m pip install https://github.com/HaianCao/Protoverta/releases/download/v0.5.0/protoverta-0.5.0-py3-none-any.whl
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[test]"
+      - name: Run Python tests
+        run: python -m pytest
+      - name: Type check
+        run: python -m mypy
+      - name: Check shell scripts
+        run: |
+          bash -n scripts/install.sh
+          bash -n scripts/uninstall.sh
+          if command -v shellcheck > /dev/null; then shellcheck -S warning scripts/install.sh scripts/uninstall.sh; fi
+      - name: Smoke-test install, update and uninstall
+        run: |
+          set -euo pipefail
+          root="$HOME/.local/share/copilot-ca"
+          bash scripts/install.sh --non-interactive --skip-cli-install --no-path-changes
+          "$HOME/.local/bin/copilot-ca" --help > /dev/null
+          "$root/environments/$(cat "$root/current.txt")/bin/python" -c "import importlib.metadata as m, protoverta.server; assert m.version('protoverta') == '0.5.0'"
+          bash scripts/install.sh --non-interactive --skip-cli-install --no-path-changes
+          bash scripts/install.sh --non-interactive --skip-cli-install --no-path-changes
+          test "$(find "$root/environments" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')" = 2
+          bash scripts/uninstall.sh --non-interactive --no-path-changes
+          test ! -e "$HOME/.local/bin/copilot-ca"
+          test ! -e "$root"
