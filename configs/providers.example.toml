@@ -1,0 +1,23 @@
+# Example configuration for CopilApter. The setup page writes this file for you.
+# All settings: https://haiancao.github.io/CopilApter/config-file.html
+# API keys do not belong here; they are read from .env or the environment.
+schema_version = 1
+
+[defaults]
+provider = "example"
+model = "MODEL_ID"
+effort = "default"
+
+[retry]
+max_retries = 10
+delay_seconds = 60
+
+[[providers]]
+id = "example"
+display_name = "Example"
+base_url = "https://provider.example/v1"
+protocol = "chat"              # chat, responses or messages
+auth_mode = "bearer"           # or "api_key"
+default_model = "MODEL_ID"
+# model_limits = { context_window = 131072, max_output_tokens = 16384 }
+# gateway_limits = { total_timeout = 600 }
