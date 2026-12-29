@@ -1,0 +1,71 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "copilapter"
+version = "0.1.0"
+description = "A local provider setup studio and launcher for GitHub Copilot CLI"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["protoverta==0.5.0"]
+authors = [{ name = "HaianCao", email = "caohaian2005@gmail.com" }]
+keywords = ["copilot-cli", "github-copilot", "copilot", "llm", "launcher", "openrouter", "gateway"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Environment :: Console",
+    "Topic :: Software Development",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+Homepage = "https://github.com/HaianCao/CopilApter"
+Documentation = "https://github.com/HaianCao/CopilApter#readme"
+Repository = "https://github.com/HaianCao/CopilApter"
+Issues = "https://github.com/HaianCao/CopilApter/issues"
+Changelog = "https://github.com/HaianCao/CopilApter/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+test = ["pytest>=8", "ruff==0.17.2", "mypy==2.4.0"]
+
+[project.scripts]
+copilot-ca = "copilapter.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/copilapter"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/copilapter/web_template.html" = "copilapter/web_template.html"
+"assets/CopilApter_black.png" = "copilapter/assets/CopilApter_black.png"
+"assets/CopilApter_white.png" = "copilapter/assets/CopilApter_white.png"
+"assets/CopilApter_black_icon.png" = "copilapter/assets/CopilApter_black_icon.png"
+"assets/CopilApter_white_icon.png" = "copilapter/assets/CopilApter_white_icon.png"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/assets", "/tests", "/configs", "/scripts", "/pyproject.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src/copilapter"]
+check_untyped_defs = true
+warn_unused_ignores = true
+show_error_codes = true
+
+[tool.ruff]
+# Formatter width; long literals that cannot wrap are left as written.
+line-length = 120
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"
