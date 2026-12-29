@@ -47,6 +47,8 @@ def token_limits(provider: Provider, reported: dict) -> dict[str, str]:
     manual = provider.model_limits
     context = manual.get("context_window") or reported.get("context_window_tokens")
     output = manual.get("max_output_tokens")
+    if output and context and output >= context:  # Half leaves room for a conversation; none would be left otherwise.
+        output = max(1, context // 2)
     longest = output or reported.get("max_output_tokens")
     env = {}
     if context and context > 1:

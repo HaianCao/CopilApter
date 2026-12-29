@@ -10,7 +10,7 @@ from copilapter import launcher
 from copilapter.config import Config, Provider
 from copilapter.credentials import store_token
 from copilapter.errors import CopilapterError
-from copilapter.launcher import build_invocation, create_gateway, launch, preflight
+from copilapter.launcher import build_invocation, create_gateway, launch, preflight, token_limits
 
 LOCAL = {"gateway_url": "http://127.0.0.1:8765", "gateway_token": "local"}
 
@@ -216,3 +216,10 @@ def test_a_cli_that_cannot_start_is_reported(tmp_path, monkeypatch):
     monkeypatch.setattr(launcher.subprocess, "run", run)
     with pytest.raises(CopilapterError, match="blocked by policy"):
         launch(config, provider, "m", "default", [])
+
+
+def test_an_answer_limit_above_the_context_leaves_room_for_the_conversation(tmp_path):
+    _, provider = session(tmp_path)
+    provider.model_limits = {"max_output_tokens": 200_000}
+    env = token_limits(provider, {"context_window_tokens": 100_000})
+    assert env["COPILOT_PROVIDER_MAX_PROMPT_TOKENS"] == env["COPILOT_PROVIDER_MAX_OUTPUT_TOKENS"] == "50000"
