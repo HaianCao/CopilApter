@@ -14,7 +14,7 @@ from http.client import HTTPException
 from pathlib import Path
 
 from .config import Config, Provider, api_prefix, cache_path
-from .connection_probe import UNREACHABLE, UNREADABLE_MODEL_LIST, USER_AGENT, friendly_http_error
+from .connection_probe import UNREACHABLE, UNREADABLE_MODEL_LIST, USER_AGENT, friendly_http_error, uncompressed
 from .credentials import get_token
 from .errors import CopilapterError
 from .http_deadline import Deadline, DeadlineHTTPHandler, DeadlineHTTPSHandler, attach_deadline
@@ -81,10 +81,10 @@ def _decode_json(raw):
 def _open_catalog(provider: Provider, request, *, timeout):
     """Open a model-list request, turning provider errors into one actionable sentence."""
     try:
-        return _OPENER.open(request, timeout=timeout)
+        return uncompressed(_OPENER.open(request, timeout=timeout))
     except urllib.error.HTTPError as exc:
         try:
-            body = exc.read(4096) if exc.fp is not None else b""
+            body = uncompressed(exc).read(4096) if exc.fp is not None else b""
         except (OSError, ValueError):
             body = b""
         exc.close()
