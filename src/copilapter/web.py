@@ -131,7 +131,7 @@ def _notes(result) -> list[str]:
     return list(result.notes)
 
 
-def _detect_api(config: Config, body: dict, token: str, probe) -> tuple[dict, list[str]]:
+def _detect_api(body: dict, token: str, probe) -> tuple[dict, list[str]]:
     """Resolve ``protocol: auto``: find the provider's API, address and key header."""
     first = next(iter(PROTOCOLS))
     if not token:
@@ -164,7 +164,7 @@ def detect_connection(config: Config, body: dict, probe=check_connection) -> tup
         return body, []
     token = _entered_or_saved_key(config, body)
     if protocol == "auto":
-        return _detect_api(config, body, token, probe)
+        return _detect_api(body, token, probe)
     body = {**body, "auth_mode": "bearer"}
     if not token or protocol not in PROTOCOLS:
         return body, []
