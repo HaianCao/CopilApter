@@ -19,8 +19,8 @@ CLI_COMMAND="copilot"
 CLI_INSTALLER="https://gh.io/copilot-install"
 # Arguments run once after installing, to migrate older settings ("" for none).
 POST_INSTALL_CHECK=""
-PROTOVERTA_VERSION="0.5.0"
-PROTOVERTA_SHA256="779e13baf2ecf8ef8afc28df6d180cd66fe767eabd0294f540b100e555b851bf"
+PROTOVERTA_VERSION="0.6.1"
+PROTOVERTA_SHA256="f4be521c01510575050e0b79294af5cfa74f451a98cd9ee54a1edc208ed5bcd4"
 
 non_interactive=0
 path_changes=1

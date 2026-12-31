@@ -9,7 +9,7 @@ description = "A local provider setup studio and launcher for GitHub Copilot CLI
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-dependencies = ["protoverta==0.5.0"]
+dependencies = ["protoverta==0.6.1"]
 authors = [{ name = "HaianCao", email = "caohaian2005@gmail.com" }]
 keywords = ["copilot-cli", "github-copilot", "copilot", "llm", "launcher", "openrouter", "gateway"]
 classifiers = [

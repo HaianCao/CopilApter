@@ -3,7 +3,9 @@
 All notable changes to CopilApter are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-31
+
+Requires Protoverta 0.6.1; the installer pins and verifies its wheel.
 
 First version: start GitHub Copilot CLI with your own model provider.
 
